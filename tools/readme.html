@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AGAR — README plates</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&family=Space+Mono&display=swap" rel="stylesheet">
+<style>html, body { margin: 0; background: #ebe9e1; } canvas { display: block; }</style>
+</head>
+<body>
+<!-- README tables. ?img=kinds draws every kind, ?img=styles every style.
+     Capture with headless Chrome at the canvas size (see tools/readme.sh). -->
+<canvas id="cv"></canvas>
+<script type="module">
+import { generate, drawEl, makePaper, grain, KIND_IDS, STYLE_IDS } from '../agar.js';
+const img = new URLSearchParams(location.search).get('img') || 'kinds';
+await document.fonts.load('400 18px "Space Grotesk"');
+await document.fonts.load('300 40px "Space Grotesk"');
+const INKC = '#2a292b';
+
+// [label, specimen] cells; a few hand-picked seeds per row so each reads well
+const cells = img === 'kinds'
+  ? KIND_IDS.flatMap((kind, k) => [0, 1, 2].map((j) => [kind, generate(1000 + k * 37 + j * 911, { N: 96, kind })]))
+  : STYLE_IDS.flatMap((style, k) => [0, 1, 2].map((j) => [style, generate(2000 + k * 53 + j * 977, { N: 96, kind: ['blobs', 'amoeba', 'arms', 'disc', 'star', 'ring'][(k + j) % 6], style })]));
+
+// rows of 3 specimens per kind/style, two groups side by side
+const per = 3, groups = Math.ceil(cells.length / per), cols = 2, rows = Math.ceil(groups / cols);
+const tile = 170, gw = per * tile + 150, gh = tile + 18, pad = 40;
+const W = cols * gw + pad * 2, H = rows * gh + pad * 2 + 50;
+const cv = document.querySelector('#cv'); cv.width = W; cv.height = H;
+const cx = cv.getContext('2d');
+cx.drawImage(makePaper(W, H, img === 'kinds' ? 11 : 12), 0, 0);
+cx.fillStyle = INKC; cx.font = '300 40px "Space Grotesk"'; cx.textBaseline = 'alphabetic';
+cx.fillText(img === 'kinds' ? `${KIND_IDS.length} kinds` : `${STYLE_IDS.length} styles`, pad, pad + 30);
+for (let g = 0; g < groups; g++) {
+  const gx = pad + (g % cols) * gw, gy = pad + 60 + Math.floor(g / cols) * gh;
+  cx.globalCompositeOperation = 'source-over';
+  cx.fillStyle = INKC; cx.font = '400 18px "Space Grotesk"';
+  cx.fillText(cells[g * per][0].toUpperCase(), gx, gy + tile / 2 + 6);
+  cx.globalCompositeOperation = 'multiply';
+  for (let j = 0; j < per; j++) drawEl(cx, cells[g * per + j][1], gx + 140 + j * tile, gy, tile - 10);
+}
+cx.globalCompositeOperation = 'source-over';
+grain(cx, W, H, 0.5);
+document.title = `${W}x${H}`;
+</script>
+</body>
+</html>

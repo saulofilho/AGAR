@@ -433,10 +433,12 @@ export const STYLE_IDS = Object.keys(STYLES);
 
 // ---------- generate ----------
 // Same seed gives the same specimen at any N (cell-based widths scale with N).
+// Options: N, kind, style, span (zoom), inkSeed (re-ink the same shape),
+// remap (ink index -> ink index), register (slip size), slip (true/false/undefined).
 export function generate(seed, o = {}) {
   const r = rng(seed), N = o.N || 88, sc = N / 88;
   const kind = o.kind && KINDS[o.kind] ? o.kind : pick(r, KIND_IDS);
-  const kr = rng(hashSeed(seed, 11)), sr = rng(hashSeed(seed, 23));
+  const kr = rng(hashSeed(seed, 11)), sr = rng(o.inkSeed != null ? hashSeed(o.inkSeed, 23) : hashSeed(seed, 23));
   const field = KINDS[kind].make(kr);
   let style = pick(r, KINDS[kind].styles);
   if (o.style && STYLES[o.style]) style = o.style;
@@ -451,8 +453,11 @@ export function generate(seed, o = {}) {
   const info = STYLES[style]({ N, g, m, din, dout, H, hr, r: sr, sc });
   // misregistration: sometimes one or two plates slip
   const off = INK.map(() => [0, 0]);
+  if (o.remap) for (let i = 0; i < N * N; i++) if (g[i] >= 0) g[i] = o.remap[g[i]];
   const used = [...new Set(g)].filter((k) => k >= 0);
-  if (o.register !== 0 && used.length > 1 && r() < 0.4) {
+  // o.slip: true always slips, false never, undefined leaves it to chance
+  const slips = r() < 0.4;
+  if (o.register !== 0 && o.slip !== false && used.length > 1 && (slips || o.slip === true)) {
     const n = r() < 0.7 ? 1 : 2, amt = Math.max(1, Math.round((o.register ?? 1) * (1 + r() * 1.5) * sc));
     for (let k = 0; k < n; k++) {
       const ink = pick(r, used), a = r() * TAU;

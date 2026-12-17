@@ -68,6 +68,7 @@
     <select id="count" aria-label="Count"><option>24</option><option>48</option><option selected>96</option></select>
     <button id="reroll" title="New seed (R)">Reroll</button>
     <button id="sheet">Sheet PNG</button>
+    <a class="btn" href="generator.html">Generator</a>
     <a class="btn" id="poster" href="poster.html">Posters</a>
   </div>
 </header>
@@ -81,6 +82,7 @@
     <div class="right">
       <button id="dpng">PNG</button>
       <button id="dsvg">SVG</button>
+      <a class="btn" id="dgen" href="#">Generator</a>
       <a class="btn" id="dposter" href="#">Poster</a>
       <button id="dclose" autofocus>Close</button>
     </div>
@@ -159,6 +161,10 @@ function openDetail(i) {
   if ($('#kind').value) pq.set('kind', $('#kind').value);
   if ($('#style').value) pq.set('style', $('#style').value);
   $('#dposter').href = 'poster.html?' + pq;
+  const gq = new URLSearchParams({ seed: s, n: 96 });
+  if ($('#kind').value) gq.set('kind', $('#kind').value);
+  if ($('#style').value) gq.set('style', $('#style').value);
+  $('#dgen').href = 'generator.html?' + gq;
   drawDetail();
   if (!$('#dlg').open) $('#dlg').showModal();
 }

@@ -41,6 +41,9 @@
   .stage { padding: 0 20px 30px; }
   canvas { width: 100%; max-width: 1500px; display: block; margin: 0 auto; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
   label { display: inline-flex; gap: 6px; align-items: center; opacity: .85; }
+  body.bare .bar { display: none; }
+  body.bare .stage { padding: 0; }
+  body.bare canvas { max-width: none; box-shadow: none; }
 </style>
 </head>
 <body>
@@ -59,6 +62,7 @@
   <button id="reroll" title="New seed (R)">Reroll</button>
   <button id="png">PNG</button>
   <a class="btn" href="index.html">Catalogue</a>
+  <a class="btn" href="generator.html">Generator</a>
 </div>
 <div class="stage"><canvas id="cv" width="1800" height="1200" aria-label="Poster"></canvas></div>
 
@@ -68,6 +72,8 @@ import { detailView, platesView } from './views.js';
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
+// ?bare: canvas only, for screenshots (README images)
+if (params.has('bare')) document.body.classList.add('bare');
 let seed = parseInt(params.get('seed')) || ((Math.random() * 1e6) | 0);
 const elSeed = parseInt(params.get('el')) || null;
 const pinKind = params.get('kind') || undefined, pinStyle = params.get('style') || undefined;
@@ -177,6 +183,7 @@ async function draw() {
   if (elSeed) q.set('el', elSeed);
   if (pinKind) q.set('kind', pinKind);
   if (pinStyle) q.set('style', pinStyle);
+  if (params.has('bare')) q.set('bare', '');
   history.replaceState(null, '', '?' + q);
 }
 
