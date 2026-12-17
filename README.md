@@ -1,5 +1,7 @@
 # AGAR
 
+![AGAR — culture specimens](assets/og.png)
+
 Procedural culture specimens: dithered blobs, rings, stars and colonies inked in five colours on cream paper, built cell by cell in the browser.
 
 Each specimen is made from three things:
@@ -42,6 +44,14 @@ Then open http://127.0.0.1:9093. There's no build step and no dependencies. The 
 - `agar.js`: the engine. It holds the kinds, the styles, `generate()`, plate composition, SVG export, the paper texture, the grain and the mark field.
 - `views.js`: the detail and plates compositions.
 - `index.html`, `poster.html`: the pages.
+- `tools/icons.mjs`: writes the favicons (`assets/icon.svg`, `icon-32.png`, `icon-180.png`) from the engine. Run it with `node tools/icons.mjs`.
+- `tools/og.html`: renders the share image `assets/og.png` (1200 × 630). Serve the folder, then capture it with headless Chrome:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars --window-size=1200,630 --virtual-time-budget=8000 --screenshot=assets/og.png http://127.0.0.1:9093/tools/og.html
+```
+
+The share tags point at https://saulofilho.github.io/AGAR/.
 
 ## Add a specimen
 

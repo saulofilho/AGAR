@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AGAR — share image</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&family=Space+Mono&display=swap" rel="stylesheet">
+<style>html, body { margin: 0; background: #ebe9e1; } canvas { display: block; }</style>
+</head>
+<body>
+<!-- Renders assets/og.png (1200x630). Serve the agar folder, then:
+     "Google Chrome" --headless --hide-scrollbars --window-size=1200,630 --virtual-time-budget=5000 \
+       --screenshot=assets/og.png http://127.0.0.1:9093/tools/og.html -->
+<canvas id="cv" width="1200" height="630"></canvas>
+<script type="module">
+import { generate, drawEl, makePaper, grain, drawMarks } from '../agar.js';
+const W = 1200, H = 630, INKC = '#2a292b';
+await document.fonts.load('300 100px "Space Grotesk"');
+await document.fonts.load('400 30px "Space Grotesk"');
+await document.fonts.load('13px "Space Mono"');
+const cx = document.querySelector('#cv').getContext('2d');
+cx.drawImage(makePaper(W, H, 4242), 0, 0);
+cx.globalCompositeOperation = 'multiply';
+drawMarks(cx, W, H, 4242, { x: 20, y: 200, size: 11, cw: 12, ch: 20 });
+// back to front: soft pieces first, then sharp ones
+const pieces = [
+  [1962901618 ^ 77, 'cloud', 'glow', 600, 150, 400],
+  [5101, 'blobs', 'lit', 820, 260, 360],
+  [7, 'ring', 'topo', 470, 300, 300],
+  [1962901618, 'arms', 'halo', 610, 210, 380],
+  [902, 'blobs', 'spots', 300, 330, 300],
+  [313, 'colony', 'bands', 940, 70, 220],
+];
+for (const [seed, kind, style, x, y, s] of pieces) drawEl(cx, generate(seed, { N: 120, kind, style }), x, y, s);
+cx.globalCompositeOperation = 'source-over';
+cx.fillStyle = INKC; cx.textBaseline = 'alphabetic';
+cx.font = '300 132px "Space Grotesk"'; cx.fillText('AGAR', 52, 160);
+const tw = cx.measureText('AGAR').width;
+cx.font = '400 34px "Space Grotesk"';
+cx.fillText('CULTURE', 52 + tw + 18, 124); cx.fillText('SPECIMENS', 52 + tw + 18, 160);
+cx.font = '500 15px "Space Grotesk"';
+const pw = cx.measureText('FROM CODE').width + 22;
+cx.lineWidth = 2; cx.strokeStyle = INKC;
+cx.beginPath(); cx.roundRect(52 + tw + 20, 52, pw, 28, 14); cx.stroke();
+cx.fillText('FROM CODE', 52 + tw + 31, 71);
+grain(cx, W, H, 0.6);
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
