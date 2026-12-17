@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGAR — culture specimens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #2a292b; --paper: #ebe9e1; --line: rgba(42, 41, 43, .55); }
+  * { box-sizing: border-box; }
+  html { background: #111; }
+  body { margin: 0; color: var(--ink); font: 400 14px/1.4 "Space Grotesk", system-ui, sans-serif; background: var(--paper) var(--paper-img, none) center / cover fixed; min-height: 100vh; }
+  header { display: flex; flex-wrap: wrap; align-items: end; gap: 18px 32px; padding: 34px 48px 10px; }
+  h1 { margin: 0; font-weight: 300; font-size: 84px; line-height: .8; letter-spacing: -.02em; }
+  .sub { font-size: 22px; font-weight: 300; line-height: 1; text-transform: uppercase; }
+  .pill { display: inline-block; border: 1.5px solid var(--ink); border-radius: 99px; padding: 2px 10px; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+  .controls { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, a.btn { font: 500 12px "Space Grotesk", sans-serif; text-transform: uppercase; letter-spacing: .04em; color: var(--ink); background: transparent; border: 1.5px solid var(--ink); border-radius: 99px; padding: 6px 12px; cursor: pointer; text-decoration: none; }
+  button:hover, a.btn:hover, select:hover { background: var(--ink); color: var(--paper); }
+  button:focus-visible, select:focus-visible, a:focus-visible, .tile:focus-visible { outline: 2px solid #3c7ddc; outline-offset: 2px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 18px; padding: 18px 48px 60px; }
+  .tile { position: relative; aspect-ratio: 1 / 1.08; cursor: zoom-in; border: 0; padding: 0; background: none; border-radius: 0; }
+  .tile:hover { background: rgba(42, 41, 43, .04); color: var(--ink); }
+  .tile canvas { width: 92%; display: block; margin: 0 auto; image-rendering: pixelated; mix-blend-mode: multiply; }
+  .tile span { position: absolute; right: 6%; bottom: 2%; font: 400 12px "Space Grotesk", sans-serif; letter-spacing: .03em; }
+  footer { padding: 0 48px 40px; font-size: 12px; opacity: .7; }
+  dialog { border: 0; padding: 26px; max-width: min(1240px, 96vw); width: 96vw; color: var(--ink); background: var(--paper) var(--paper-img, none); background-size: 900px auto; }
+  dialog::backdrop { background: rgba(10, 10, 12, .7); }
+  dialog canvas { width: 100%; image-rendering: pixelated; display: block; mix-blend-mode: multiply; }
+  .dhead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .dhead h2 { margin: 0 12px 0 0; font-weight: 300; font-size: 34px; }
+  .dhead .meta { font: 12px "Space Mono", monospace; opacity: .8; }
+  .dhead .right { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .views { display: flex; gap: 8px; margin: 14px 0 6px; }
+  .views button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  @media (max-width: 640px) { header, main, footer { padding-left: 16px; padding-right: 16px; } h1 { font-size: 60px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>AGAR</h1>
+  <div class="sub">culture<br>specimens</div>
+  <span class="pill" id="count-pill">96</span>
+  <div class="controls">
+    <select id="kind" aria-label="Kind"><option value="">all kinds</option></select>
+    <select id="style" aria-label="Style"><option value="">all styles</option></select>
+    <select id="count" aria-label="Count"><option>24</option><option>48</option><option selected>96</option></select>
+    <button id="reroll" title="New seed (R)">Reroll</button>
+    <button id="sheet">Sheet PNG</button>
+    <a class="btn" id="poster" href="poster.html">Posters</a>
+  </div>
+</header>
+<main id="grid" aria-label="Specimens"></main>
+<footer>Every specimen is drawn on a grid of ink cells: a shape field, a way of inking it, and plates that sometimes slip off register. Same seed, same sheet. <span id="seed-note"></span></footer>
+
+<dialog id="dlg" aria-labelledby="dtitle">
+  <div class="dhead">
+    <h2 id="dtitle">CULTURE</h2>
+    <span class="meta" id="dmeta"></span>
+    <div class="right">
+      <button id="dpng">PNG</button>
+      <button id="dsvg">SVG</button>
+      <a class="btn" id="dposter" href="#">Poster</a>
+      <button id="dclose" autofocus>Close</button>
+    </div>
+  </div>
+  <div class="views" role="group" aria-label="View">
+    <button data-view="zoom" aria-pressed="true">Detail</button>
+    <button data-view="plates" aria-pressed="false">Plates</button>
+  </div>
+  <canvas id="dcv"></canvas>
+</dialog>
+
+<script type="module">
+import { generate, drawEl, toSVG, makePaper, grain, plates, compose, INK_NAMES, KIND_IDS, STYLE_IDS, hashSeed, PAPER } from './agar.js';
+import { detailView, platesView } from './views.js';
+
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+let seed = parseInt(params.get('seed')) || ((Math.random() * 1e6) | 0);
+const paper = makePaper(1400, 900, 7);
+document.body.style.setProperty('--paper-img', `url(${paper.toDataURL()})`);
+
+for (const k of KIND_IDS) $('#kind').add(new Option(k, k));
+for (const s of STYLE_IDS) $('#style').add(new Option(s, s));
+if (params.get('kind')) $('#kind').value = params.get('kind');
+if (params.get('style')) $('#style').value = params.get('style');
+
+let job = 0, els = [];
+const CELL = 2, N = 84;
+function specOpts() { return { N, kind: $('#kind').value || undefined, style: $('#style').value || undefined }; }
+
+function build() {
+  const my = ++job, n = +$('#count').value, grid = $('#grid');
+  grid.textContent = '';
+  els = [];
+  $('#count-pill').textContent = n;
+  $('#seed-note').textContent = `Seed ${seed}.`;
+  const q = new URLSearchParams({ seed });
+  if ($('#kind').value) q.set('kind', $('#kind').value);
+  if ($('#style').value) q.set('style', $('#style').value);
+  history.replaceState(null, '', '?' + q);
+  let i = 0;
+  const step = () => {
+    if (my !== job) return;
+    const t0 = performance.now();
+    while (i < n && performance.now() - t0 < 30) {
+      const s = hashSeed(seed, i), el = generate(s, specOpts());
+      els.push(el);
+      const b = document.createElement('button');
+      b.className = 'tile';
+      const label = `CULTURE - ${String(i + 1).padStart(3, '0')}`;
+      b.setAttribute('aria-label', `${label}: ${el.kind}, ${el.style}`);
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = N * CELL;
+      const cx = cv.getContext('2d');
+      drawEl(cx, el, 0, 0, N * CELL);
+      const sp = document.createElement('span'); sp.textContent = label;
+      b.append(cv, sp);
+      const idx = i;
+      b.onclick = () => openDetail(idx);
+      grid.append(b);
+      i++;
+    }
+    if (i < n) requestAnimationFrame(step);
+  };
+  step();
+}
+
+// ---------- detail ----------
+let cur = null, view = 'zoom';
+function openDetail(i) {
+  const s = hashSeed(seed, i);
+  cur = { i, el: generate(s, { ...specOpts(), N: 132 }), seed: s };
+  $('#dtitle').textContent = `CULTURE - ${String(i + 1).padStart(3, '0')}`;
+  $('#dmeta').textContent = `${cur.el.kind} · ${cur.el.style} · ${plates(cur.el).map((k) => INK_NAMES[k]).join(' + ')} · seed ${s}`;
+  const pq = new URLSearchParams({ layout: 'zoom', el: s });
+  if ($('#kind').value) pq.set('kind', $('#kind').value);
+  if ($('#style').value) pq.set('style', $('#style').value);
+  $('#dposter').href = 'poster.html?' + pq;
+  drawDetail();
+  if (!$('#dlg').open) $('#dlg').showModal();
+}
+function drawDetail() {
+  const cv = $('#dcv');
+  (view === 'zoom' ? detailView : platesView)(cv, cur.el, cur.seed);
+  for (const b of document.querySelectorAll('.views button')) b.setAttribute('aria-pressed', b.dataset.view === view);
+}
+for (const b of document.querySelectorAll('.views button')) b.onclick = () => { view = b.dataset.view; drawDetail(); };
+$('#dclose').onclick = () => $('#dlg').close();
+$('#dlg').addEventListener('click', (e) => { if (e.target === $('#dlg')) $('#dlg').close(); });
+
+function download(name, href) { const a = document.createElement('a'); a.download = name; a.href = href; a.click(); }
+$('#dpng').onclick = () => {
+  const el = cur.el, cv = document.createElement('canvas'), sz = el.N * 6;
+  cv.width = cv.height = sz;
+  drawEl(cv.getContext('2d'), el, 0, 0, sz);
+  download(`agar-${cur.seed}.png`, cv.toDataURL());
+};
+$('#dsvg').onclick = () => {
+  const url = URL.createObjectURL(new Blob([toSVG(cur.el, 6)], { type: 'image/svg+xml' }));
+  download(`agar-${cur.seed}.svg`, url);
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+
+// ---------- contact sheet ----------
+$('#sheet').onclick = async () => {
+  await document.fonts.ready;
+  const cols = 6, rows = Math.ceil(els.length / cols), tw = 230, th = 230, pad = 60;
+  const W = cols * tw + pad * 2, H = rows * th + pad * 2;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d');
+  cx.drawImage(makePaper(W, H, seed), 0, 0);
+  cx.globalCompositeOperation = 'multiply';
+  els.forEach((el, i) => {
+    const x = pad + (i % cols) * tw, y = pad + Math.floor(i / cols) * th;
+    drawEl(cx, el, x + 25, y, N * CELL);
+  });
+  cx.globalCompositeOperation = 'source-over';
+  cx.fillStyle = '#2a292b'; cx.font = '13px "Space Grotesk"'; cx.textAlign = 'right';
+  els.forEach((_, i) => {
+    const x = pad + (i % cols) * tw, y = pad + Math.floor(i / cols) * th;
+    cx.fillText(`CULTURE - ${String(i + 1).padStart(3, '0')}`, x + tw - 20, y + 190);
+  });
+  grain(cx, W, H, 0.6);
+  download(`agar-sheet-${seed}.png`, cv.toDataURL());
+};
+
+$('#reroll').onclick = () => { seed = (Math.random() * 1e6) | 0; build(); };
+for (const id of ['#kind', '#style', '#count']) $(id).onchange = build;
+addEventListener('keydown', (e) => { if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !$('#dlg').open && e.target.tagName !== 'SELECT') $('#reroll').click(); });
+build();
+</script>
+</body>
+</html>
